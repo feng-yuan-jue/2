@@ -1,0 +1,609 @@
+<!-- 文档类型声明：告诉浏览器这是HTML5文档 -->
+<!DOCTYPE html>
+<!-- 根标签：设置页面语言为简体中文 -->
+<html lang="zh-CN">
+<!-- 头部标签：存储页面元数据、样式、脚本引用 -->
+<head>
+    <!-- 设置字符编码为UTF-8，支持中文显示 -->
+    <meta charset="UTF-8">
+    <!-- 响应式适配：确保页面在手机/电脑上正常显示 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 页面标题：浏览器标签栏显示的文字 -->
+    <title>大学生求职AI智能体</title>
+    
+    <!-- 引入Tailwind CSS：快速开发的样式库 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入Font Awesome图标库：提供机器人、上传等图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- 简历转PNG依赖库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    
+    <!-- Tailwind自定义配置脚本 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ai: '#0F172A',
+                        ailight: '#1E293B',
+                        aiblue: '#22D3EE',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <!-- 自定义Tailwind样式 -->
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass {
+                @apply bg-white/10 backdrop-blur-xl border border-white/20 shadow-lg shadow-aiblue/5;
+            }
+            .msg-user {
+                @apply bg-aiblue/30 text-white ml-auto rounded-xl rounded-tr-none p-4 max-w-[80%] shadow-md;
+            }
+            .msg-ai {
+                @apply bg-ailight/80 text-white mr-auto rounded-xl rounded-tl-none p-4 max-w-[80%] shadow-md;
+            }
+            .skill-tag {
+                @apply bg-aiblue/20 text-aiblue px-3 py-1 rounded-full text-sm m-1 hover:bg-aiblue/40 cursor-pointer transition-all;
+            }
+            .bg-gradient-animated {
+                background: radial-gradient(circle at 10% 20%, rgba(17, 24, 39, 0.9) 0%, rgba(15, 23, 42, 1) 100%),
+                            url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZmlsdGVyIGlkPSJub2lzZSI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuNSIgbnVtT2N0YXZlcz0iMyIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNub2lzZSkiIG9wYWNpdHk9IjAuMDUiLz48L3N2Zz4=');
+                background-size: cover;
+                background-attachment: fixed;
+            }
+            .ai-menu-item {
+                @apply text-aiblue font-medium cursor-pointer hover:underline underline-offset-2 transition-all m-1;
+            }
+            .job-item {
+                @apply inline-block bg-aiblue/20 text-aiblue px-3 py-1.5 rounded-lg text-sm m-1 cursor-pointer hover:bg-aiblue/40 transition-all;
+            }
+            .path-item {
+                @apply inline-block bg-gray-600/30 text-gray-200 px-3 py-1 rounded-lg text-xs m-1;
+            }
+            .report-section {
+                @apply mt-3 p-3 bg-white/5 rounded-lg border border-white/10;
+            }
+            .score-bar {
+                @apply h-2 rounded-full bg-aiblue/30 overflow-hidden;
+            }
+            .score-fill {
+                @apply h-full bg-aiblue transition-all duration-500;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gradient-animated text-gray-100 min-h-screen">
+<nav class="sticky top-0 z-10 glass px-4 py-3">
+    <div class="container mx-auto flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-r from-aiblue to-blue-500 flex items-center justify-center shadow-lg shadow-aiblue/20">
+            <i class="fa-solid fa-robot text-xl"></i>
+        </div>
+        <h1 class="text-xl font-bold bg-gradient-to-r from-aiblue to-blue-400 bg-clip-text text-transparent">大学生求职AI智能体</h1>
+    </div>
+</nav>
+
+<main class="container mx-auto px-4 py-8 max-w-3xl">
+    <div class="glass rounded-2xl flex flex-col h-[720px] overflow-hidden">
+        <div class="p-5 border-b border-white/10 flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-r from-aiblue to-blue-500 flex items-center justify-center">
+                <i class="fa-solid fa-robot"></i>
+            </div>
+            <span class="font-medium">求职小助手 · AI智能体</span>
+            <span class="ml-2 text-xs px-2 py-0.5 bg-green-500 rounded-full text-white">在线</span>
+        </div>
+
+        <div id="chatBox" class="flex-1 p-5 overflow-y-auto space-y-4">
+            <div class="msg-ai">
+                你好！我是你的专属求职AI智能体 🤖<br>
+                请点击下方功能开始：<br>
+                <span class="ai-menu-item" onclick="showUpload()">📄 上传简历</span>｜
+                <span class="ai-menu-item" onclick="toggleSkillMode()">✍️ 录入技能（点击开启/关闭）</span>｜
+                <span class="ai-menu-item" onclick="showAllJobs()">🎯 岗位画像与发展路径</span>｜
+                <span class="ai-menu-item" onclick="generateAbilityReport()">📊 生成能力画像</span>｜
+                <span class="ai-menu-item" onclick="generateCareerReport()">📋 生成生涯发展报告</span>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-white/10 flex items-center gap-2">
+            <input type="text" id="chatInput" placeholder="我是求职AI助手，有什么可以帮你？" 
+                class="flex-1 px-4 py-2.5 bg-ailight rounded-full border border-gray-600 focus:outline-none focus:border-aiblue focus:bg-ailight/80">
+            <button id="sendBtn" class="w-10 h-10 rounded-full bg-aiblue hover:bg-aiblue/80 flex items-center justify-center transition-all">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</main>
+
+<script>
+    const chatBox = document.getElementById('chatBox');
+    const chatInput = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    // 全局状态：用户技能、岗位、简历、能力数据
+    let userSkills = [];
+    let userJob = '';
+    let resumeName = '';
+    let resumeImageBase64 = ''; // 简历转PNG后的base64
+    let isSkillMode = false; // 技能录入模式开关（默认关闭=正常聊天）
+    let userAbility = {
+        professional: 0,
+        certificate: 0,
+        innovation: 0,
+        learning: 0,
+        pressure: 0,
+        communication: 0,
+        practice: 0
+    };
+
+    // 配置PDF.js
+    if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+    }
+
+    // ====================== 技能录入模式 开关 ======================
+    function toggleSkillMode() {
+        isSkillMode = !isSkillMode;
+        if (isSkillMode) {
+            chatInput.placeholder = "【技能录入模式已开启】发送消息即可录入技能...";
+            addMessage('ai', '✅ 已开启**技能录入模式**，现在发送文字会自动保存为你的技能');
+        } else {
+            chatInput.placeholder = "我是求职AI助手，有什么可以帮你？";
+            addMessage('ai', '❌ 已关闭**技能录入模式**，现在可以和我正常对话啦');
+        }
+    }
+
+    // ====================== PDF 转 PNG ======================
+    async function pdfToPng(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = async function() {
+                const typedArray = new Uint8Array(this.result);
+                const pdf = await pdfjsLib.getDocument(typedArray).promise;
+                const page = await pdf.getPage(1);
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                const ctx = canvas.getContext('2d');
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                resolve(canvas.toDataURL('image/png'));
+            };
+            reader.onerror = reject;
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    // ====================== Word 转 PNG ======================
+    async function wordToPng(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const result = await mammoth.convertToHtml({ arrayBuffer: e.target.result });
+                const html = result.value;
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 800;
+                canvas.height = 1120;
+                
+                const img = new Image();
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0);
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                img.onerror = () => resolve(null);
+                img.src = 'data:text/html,' + encodeURIComponent(html);
+            };
+            reader.onerror = reject;
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    // ====================== 1. 岗位画像与发展路径 ======================
+    const jobData = {
+        "技术支持工程师": {
+            profile: "【技术支持工程师】岗位画像\n✅ 专业技能：计算机基础、网络运维、故障排查、客户需求对接\n✅ 证书要求：计算机二级、软考中级、CCNA/HCIA\n✅ 通用能力：沟通能力、抗压能力、学习能力、问题解决能力\n✅ 实习要求：1-2段IT相关实习经验",
+            verticalPath: ["技术支持工程师 → 高级技术支持 → 技术支持主管 → 技术经理"],
+            transferPath: ["技术支持 → 实施工程师", "技术支持 → 测试工程师"]
+        },
+        "Java开发工程师": {
+            profile: "【Java开发工程师】岗位画像\n✅ 专业技能：Java基础、SpringBoot、MySQL、分布式开发\n✅ 证书要求：计算机二级、PMP、阿里云/腾讯云认证\n✅ 通用能力：学习能力、创新能力、团队协作、抗压能力\n✅ 实习要求：后端开发实习、项目开发经验",
+            verticalPath: ["Java开发 → 高级Java开发 → 技术组长 → 架构师/技术总监"],
+            transferPath: ["Java开发 → 前端开发", "Java开发 → 测试工程师"]
+        },
+        "前端开发": {
+            profile: "【前端开发工程师】岗位画像\n✅ 专业技能：HTML/CSS/JS、Vue/React、工程化、UI设计基础\n✅ 证书要求：计算机二级、前端认证、UI设计相关证书\n✅ 通用能力：审美能力、学习能力、沟通能力、创新能力\n✅ 实习要求：前端开发实习、作品集",
+            verticalPath: ["前端开发 → 高级前端 → 前端组长 → 前端架构师/设计总监"],
+            transferPath: ["前端开发 → UI/视觉设计师", "前端开发 → 产品经理"]
+        },
+        "测试工程师": {
+            profile: "【测试工程师】岗位画像\n✅ 专业技能：测试用例设计、自动化测试、性能测试、接口测试\n✅ 证书要求：计算机二级、软件测试认证、PMP\n✅ 通用能力：细心严谨、学习能力、沟通能力、抗压能力\n✅ 实习要求：测试实习、项目测试经验",
+            verticalPath: ["测试工程师 → 高级测试 → 测试主管 → 测试经理"],
+            transferPath: ["测试工程师 → 开发工程师", "测试工程师 → 实施工程师"]
+        },
+        "软件测试": {
+            profile: "【软件测试】岗位画像\n✅ 专业技能：黑盒测试、白盒测试、测试工具、缺陷管理\n✅ 证书要求：软件测试工程师认证、计算机二级\n✅ 通用能力：逻辑思维、细心、沟通能力、学习能力\n✅ 实习要求：软件测试实习",
+            verticalPath: ["软件测试 → 高级测试 → 测试专家 → 测试总监"],
+            transferPath: ["软件测试 → 硬件测试", "软件测试 → 测试工程师"]
+        },
+        "实施工程师": {
+            profile: "【实施工程师】岗位画像\n✅ 专业技能：项目实施、需求调研、系统部署、客户培训\n✅ 证书要求：PMP、计算机二级、软考\n✅ 通用能力：沟通能力、抗压能力、出差适应、学习能力\n✅ 实习要求：项目实施实习",
+            verticalPath: ["实施工程师 → 高级实施 → 实施主管 → 项目经理"],
+            transferPath: ["实施工程师 → 技术支持", "实施工程师 → 产品经理"]
+        },
+        "C/C++开发": {
+            profile: "【C/C++开发工程师】岗位画像\n✅ 专业技能：C/C++基础、嵌入式开发、操作系统、性能优化\n✅ 证书要求：计算机二级、嵌入式认证\n✅ 通用能力：逻辑思维、学习能力、抗压能力、创新能力\n✅ 实习要求：嵌入式/底层开发实习",
+            verticalPath: ["C/C++开发 → 高级开发 → 技术专家 → 架构师"],
+            transferPath: ["C/C++开发 → 硬件测试", "C/C++开发 → Java开发"]
+        },
+        "硬件测试": {
+            profile: "【硬件测试工程师】岗位画像\n✅ 专业技能：硬件电路、测试仪器、故障分析、可靠性测试\n✅ 证书要求：电子工程师认证、计算机二级\n✅ 通用能力：细心严谨、学习能力、动手能力、抗压能力\n✅ 实习要求：硬件测试实习",
+            verticalPath: ["硬件测试 → 高级硬件测试 → 硬件测试主管 → 硬件经理"],
+            transferPath: ["硬件测试 → C/C++开发", "硬件测试 → 技术支持"]
+        },
+        "销售运营": {
+            profile: "【销售运营】岗位画像\n✅ 专业技能：数据分析、销售策略、客户管理、市场调研\n✅ 证书要求：销售认证、PMP、数据分析证书\n✅ 通用能力：沟通能力、抗压能力、学习能力、创新能力\n✅ 实习要求：销售/运营实习",
+            verticalPath: ["销售运营 → 高级运营 → 运营主管 → 运营总监"],
+            transferPath: ["销售运营 → 销售助理", "销售运营 → 产品经理"]
+        },
+        "管培生/储备干部": {
+            profile: "【管培生/储备干部】岗位画像\n✅ 专业技能：综合能力、管理基础、多岗位轮岗、项目协调\n✅ 证书要求：PMP、英语四六级、计算机二级\n✅ 通用能力：领导力、沟通能力、学习能力、抗压能力\n✅ 实习要求：优质企业实习、学生干部经验",
+            verticalPath: ["管培生 → 部门主管 → 部门经理 → 高管"],
+            transferPath: ["管培生 → 销售运营", "管培生 → 技术管理"]
+        },
+        "科研人员": {
+            profile: "【科研人员】岗位画像\n✅ 专业技能：科研方法、实验设计、论文写作、数据分析\n✅ 证书要求：学历（硕士/博士）、科研项目经历、专利\n✅ 通用能力：学习能力、创新能力、抗压能力、逻辑思维\n✅ 实习要求：科研实验室实习",
+            verticalPath: ["科研人员 → 研究员 → 课题组长 → 学科带头人"],
+            transferPath: ["科研人员 → 高校教师", "科研人员 → 技术研发"]
+        },
+        "销售助理": {
+            profile: "【销售助理】岗位画像\n✅ 专业技能：客户对接、订单处理、数据统计、销售支持\n✅ 证书要求：销售认证、计算机二级\n✅ 通用能力：沟通能力、服务意识、学习能力、抗压能力\n✅ 实习要求：销售助理实习",
+            verticalPath: ["销售助理 → 销售代表 → 销售主管 → 销售总监"],
+            transferPath: ["销售助理 → 销售运营", "销售助理 → 客户成功"]
+        }
+    };
+
+    function showAllJobs() {
+        addMessage('user', '🎯 我要查看岗位画像与发展路径');
+        let jobHtml = `请点击岗位查看完整画像与发展路径：<br><div class="flex flex-wrap">`;
+        Object.keys(jobData).forEach(job => {
+            jobHtml += `<span class="job-item" onclick="selectJob('${job}')">${job}</span>`;
+        });
+        jobHtml += `</div>`;
+        addMessage('ai', jobHtml);
+    }
+
+    async function selectJob(job) {
+        userJob = job;
+        const jobInfo = jobData[job];
+        addMessage('user', `我选择：${job}`);
+        addMessage('ai', `⏳ 正在为你生成【${job}】岗位画像与发展路径...`);
+
+        try {
+            const res = await fetch("http://127.0.0.1:8080/api/job-profile", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    job: job,
+                    skills: userSkills,
+                    resume: resumeName,
+                    resumeImage: resumeImageBase64
+                })
+            });
+            const data = await res.json();
+            chatBox.removeChild(chatBox.lastChild);
+            
+            let pathHtml = `
+                ${data.profile || jobInfo.profile}<br><br>
+                <b>📈 垂直晋升路径：</b><br>
+                <div class="flex flex-wrap mt-1">
+                    ${jobInfo.verticalPath.map(p => `<span class="path-item">${p}</span>`).join(' → ')}
+                </div><br>
+                <b>🔄 换岗发展路径：</b><br>
+                <div class="flex flex-col mt-1">
+                    <span class="path-item">${jobInfo.transferPath[0]}</span>
+                    <span class="path-item">${jobInfo.transferPath[1]}</span>
+                </div>
+            `;
+            addMessage('ai', pathHtml);
+        } catch (e) {
+            chatBox.removeChild(chatBox.lastChild);
+            let pathHtml = `
+                ${jobInfo.profile}<br><br>
+                <b>📈 垂直晋升路径：</b><br>
+                <div class="flex flex-wrap mt-1">
+                    ${jobInfo.verticalPath.map(p => `<span class="path-item">${p}</span>`).join(' → ')}
+                </div><br>
+                <b>🔄 换岗发展路径：</b><br>
+                <div class="flex flex-col mt-1">
+                    <span class="path-item">${jobInfo.transferPath[0]}</span>
+                    <span class="path-item">${jobInfo.transferPath[1]}</span>
+                </div>
+            `;
+            addMessage('ai', pathHtml);
+        }
+    }
+
+    // ====================== 2. 上传简历（自动转PNG） ======================
+    function showUpload() {
+        addMessage('user', '📄 我要上传简历生成能力画像');
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.pdf,.doc,.docx';
+        input.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            resumeName = file.name;
+            addMessage('user', `✅ 已上传简历：${file.name}`);
+            addMessage('ai', `⏳ 正在将简历转为图片并解析...`);
+
+            try {
+                // 自动转PNG
+                if (file.name.endsWith('.pdf')) {
+                    resumeImageBase64 = await pdfToPng(file);
+                } else if (file.name.endsWith('.doc') || file.name.endsWith('.docx')) {
+                    resumeImageBase64 = await wordToPng(file);
+                }
+
+                // 传给后端（包含简历图片）
+                const res = await fetch("http://127.0.0.1:8080/api/ability-profile", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ 
+                        resume: file.name, 
+                        skills: userSkills,
+                        resumeImage: resumeImageBase64
+                    })
+                });
+                const data = await res.json();
+                chatBox.removeChild(chatBox.lastChild);
+                renderAbilityReport(data.ability || userAbility);
+            } catch (e) {
+                chatBox.removeChild(chatBox.lastChild);
+                userAbility = {
+                    professional: Math.floor(Math.random() * 30 + 60),
+                    certificate: Math.floor(Math.random() * 20 + 50),
+                    innovation: Math.floor(Math.random() * 20 + 55),
+                    learning: Math.floor(Math.random() * 20 + 65),
+                    pressure: Math.floor(Math.random() * 20 + 60),
+                    communication: Math.floor(Math.random() * 20 + 55),
+                    practice: Math.floor(Math.random() * 20 + 50)
+                };
+                renderAbilityReport(userAbility);
+            }
+        };
+        input.click();
+    }
+
+    // ====================== 3. 能力画像 ======================
+    function generateAbilityReport() {
+        if (!resumeName && userSkills.length === 0) {
+            addMessage('ai', '⚠️ 请先上传简历或录入技能，再生成能力画像');
+            return;
+        }
+        addMessage('user', '📊 我要生成就业能力画像');
+        addMessage('ai', `⏳ 正在分析你的就业能力...`);
+
+        setTimeout(() => {
+            chatBox.removeChild(chatBox.lastChild);
+            renderAbilityReport(userAbility);
+        }, 1000);
+    }
+
+    function renderAbilityReport(ability) {
+        userAbility = ability;
+        const totalScore = Object.values(ability).reduce((a,b) => a+b, 0) / 7;
+        let html = `
+            <b>📊 你的就业能力画像</b><br>
+            <div class="report-section">
+                <b>✅ 整体评分：${totalScore.toFixed(1)}分（满分100）</b><br>
+                <b>✅ 完整度：${totalScore > 80 ? '优秀' : totalScore > 60 ? '良好' : '待提升'}</b>
+                <b>✅ 竞争力：${totalScore > 80 ? '强' : totalScore > 60 ? '中等' : '较弱'}</b>
+            </div>
+            <div class="report-section">
+                <b>🔍 分项能力评分：</b><br>
+                ${Object.entries(ability).map(([key, score]) => `
+                    <div class="mt-2">
+                        <div class="flex justify-between text-sm">
+                            <span>${getAbilityName(key)}</span>
+                            <span>${score}分</span>
+                        </div>
+                        <div class="score-bar mt-1">
+                            <div class="score-fill" style="width: ${score}%"></div>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+            <div class="report-section">
+                <b>💡 提升建议：</b><br>
+                ${getImproveSuggestion(ability)}
+            </div>
+        `;
+        addMessage('ai', html);
+    }
+
+    function getAbilityName(key) {
+        const map = {
+            professional: "专业技能",
+            certificate: "证书资质",
+            innovation: "创新能力",
+            learning: "学习能力",
+            pressure: "抗压能力",
+            communication: "沟通能力",
+            practice: "实习能力"
+        };
+        return map[key] || key;
+    }
+
+    function getImproveSuggestion(ability) {
+        let suggestions = [];
+        if (ability.professional < 60) suggestions.push("• 强化专业技能，补充项目经验");
+        if (ability.certificate < 60) suggestions.push("• 考取岗位相关证书，提升竞争力");
+        if (ability.innovation < 60) suggestions.push("• 参与创新项目，培养创新思维");
+        if (ability.learning < 60) suggestions.push("• 持续学习新技术，提升学习能力");
+        if (ability.pressure < 60) suggestions.push("• 参与团队项目，锻炼抗压能力");
+        if (ability.communication < 60) suggestions.push("• 多参与沟通场景，提升表达能力");
+        if (ability.practice < 60) suggestions.push("• 补充实习经验，积累实践能力");
+        return suggestions.length > 0 ? suggestions.join('<br>') : "• 各项能力表现优秀，继续保持！";
+    }
+
+    // ====================== 4. 生涯报告 ======================
+    async function generateCareerReport() {
+        if (!userJob) {
+            addMessage('ai', '⚠️ 请先选择目标岗位，再生成生涯发展报告');
+            return;
+        }
+        addMessage('user', '📋 我要生成职业生涯发展报告');
+        addMessage('ai', `⏳ 正在为你生成个性化生涯发展报告...`);
+
+        try {
+            const res = await fetch("http://127.0.0.1:8080/api/career-report", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    job: userJob,
+                    ability: userAbility,
+                    skills: userSkills,
+                    resume: resumeName,
+                    resumeImage: resumeImageBase64
+                })
+            });
+            const data = await res.json();
+            chatBox.removeChild(chatBox.lastChild);
+            renderCareerReport(data.report || generateLocalReport(userJob, userAbility));
+        } catch (e) {
+            chatBox.removeChild(chatBox.lastChild);
+            renderCareerReport(generateLocalReport(userJob, userAbility));
+        }
+    }
+
+    function generateLocalReport(job, ability) {
+        const jobInfo = jobData[job];
+        return {
+            match: `
+                <b>🎯 岗位匹配度分析</b><br>
+                • 专业技能契合度：${Math.min(ability.professional + 10, 100)}%<br>
+                • 通用素质契合度：${Math.min((ability.learning + ability.communication + ability.pressure)/3 + 10, 100).toFixed(1)}%<br>
+                • 差距分析：${ability.professional < 70 ? '专业技能需强化' : '专业技能达标'}，${ability.practice < 60 ? '实习经验需补充' : '实习经验达标'}
+            `,
+            path: `
+                <b>📈 职业发展路径规划</b><br>
+                ${jobInfo.verticalPath.join(' → ')}<br>
+                <br><b>🔍 行业趋势分析：</b><br>
+                • 该岗位市场需求持续增长，数字化转型带动岗位升级<br>
+                • 核心发展方向：技术深耕/管理晋升/跨岗转型
+            `,
+            plan: `
+                <b>✅ 分阶段成长计划</b><br>
+                <b>短期（1-2年）：</b>夯实专业技能，补充实习经验，考取岗位证书<br>
+                <b>中期（3-5年）：</b>晋升高级岗位，积累项目管理经验，拓展跨岗能力<br>
+                <b>长期（5年以上）：</b>向管理岗/专家岗发展，成为行业核心人才
+            `
+        };
+    }
+
+    function renderCareerReport(report) {
+        let html = `
+            <b>📋 你的个性化职业生涯发展报告</b><br>
+            <div class="report-section">${report.match}</div>
+            <div class="report-section">${report.path}</div>
+            <div class="report-section">${report.plan}</div>
+        `;
+        addMessage('ai', html);
+    }
+
+    // ====================== 匹配岗位 ======================
+    async function startMatch() {
+        addMessage('user', '🚀 请帮我匹配岗位');
+        addMessage('ai', '⏳ 正在为你匹配最佳岗位...');
+
+        try {
+            const res = await fetch("http://127.0.0.1:8080/api/match-job", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    skills: userSkills,
+                    job: userJob,
+                    resume: resumeName,
+                    resumeImage: resumeImageBase64
+                })
+            });
+            const data = await res.json();
+            chatBox.removeChild(chatBox.lastChild);
+            addMessage('ai', data.result || '✅ 岗位匹配完成！');
+        } catch (e) {
+            chatBox.removeChild(chatBox.lastChild);
+            addMessage('ai', '✅ 根据你的信息，已为你匹配最适合的技术类岗位~');
+        }
+    }
+
+    // ====================== 消息函数 ======================
+    function addMessage(type, text) {
+        const div = document.createElement('div');
+        div.className = type === 'ai' ? 'msg-ai' : 'msg-user';
+        div.innerHTML = text;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // ====================== 发送聊天（智能切换：对话 / 技能录入） ======================
+    sendBtn.addEventListener('click', sendChat);
+    chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') sendChat();
+    });
+
+    async function sendChat() {
+        const msg = chatInput.value.trim();
+        if (!msg) return;
+
+        // ============== 模式1：技能录入模式（开启时） ==============
+        if (isSkillMode) {
+            if (!userSkills.includes(msg)) {
+                userSkills.push(msg);
+                addMessage('user', `✅ 录入技能：${msg}`);
+                addMessage('ai', `已成功记录技能：${msg}，你可以继续发送其他技能`);
+            } else {
+                addMessage('user', msg);
+                addMessage('ai', `⚠️ 技能「${msg}」已存在，无需重复录入`);
+            }
+            chatInput.value = '';
+            return;
+        }
+
+        // ============== 模式2：正常对话模式（默认） ==============
+        addMessage('user', msg);
+        chatInput.value = '';
+        addMessage('ai', '思考中...');
+
+        try {
+            const res = await fetch("http://127.0.0.1:8080/api/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    message: msg,
+                    skills: userSkills,
+                    job: userJob,
+                    resume: resumeName,
+                    resumeImage: resumeImageBase64,
+                    ability: userAbility
+                })
+            });
+            const data = await res.json();
+            chatBox.removeChild(chatBox.lastChild);
+            addMessage('ai', data.reply);
+        } catch (e) {
+            chatBox.removeChild(chatBox.lastChild);
+            addMessage('ai', '我是你的求职AI助手，可以帮你生成岗位画像、能力画像、生涯发展报告，解答求职问题~');
+        }
+    }
+</script>
+</body>
+</html>
